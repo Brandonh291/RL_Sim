@@ -123,11 +123,13 @@ class Mage:
 
         # Loop for 0.1 second increments
         while time_to_pass > 0:
+
             # Decrement GCD
             if self.cur_GCD > 0.0:
                 self.cur_GCD -= 0.1
             else:
                 self.cur_GCD = 0.0
+
             # Decrement DoTs and Effects
             for spell in self.spell_list:
                 if spell["DoT?"]:
@@ -143,7 +145,10 @@ class Mage:
                         spell["State Current Value"] = int(spell["Cooldown Remaining"])
                 if spell["Cooldown Remaining"] > 0.0:
                     spell["Cooldown Remaining"] -= 0.1
+
+            # Increment Time
             time_to_pass -= 0.1
+
         self.time += time
 
     def calculate_reward(self):

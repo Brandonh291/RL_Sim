@@ -65,9 +65,9 @@ class SimulationData:
                 self.update_q_table(current_state, action, next_state, reward)
                 print(f"State: {next_state}   "
                       f"Action Taken: {self.character.char_loadout.spell_list[action]["Name"]}"
-                      f"   Q_Value: {self.Q_table[next_state]}    "
+                      f"   Q_Value: {np.round(self.Q_table[next_state],2)}    "
                       f"Time Passed: {(self.character.char_loadout.time - prev_time):.1f}    "
-                      f"Reward: {reward:.1f}")
+                      f"Reward: {reward:.2f}")
                 #time.sleep(.1)
                 #print(Q_table)
 
