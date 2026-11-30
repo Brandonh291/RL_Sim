@@ -19,17 +19,13 @@ class SimulationData:
         self.explore_prob = explore_prob
 
         self.character = Character("MAGE",hp)
-        self.action_table = np.zeros(self.character.char_loadout.state_size)
-        self.Q_table = np.zeros(self.character.char_loadout.q_array_size)
+        self.Q_table = np.zeros(self.character.char_loadout.q_array_size).astype(int)
 
     def get_state(self):
         return self.character.char_loadout.get_state()
 
     def take_action(self):
-        action = self.character.char_loadout.get_action(self.Q_table, self.explore_prob)
-        self.action_table[self.character.char_loadout.cur_state] = np.argmax(
-            self.Q_table[self.character.char_loadout.cur_state])
-        self.character.char_loadout.take_action(action)
+        action = self.character.char_loadout.take_action(self.Q_table, self.explore_prob)
         return action
 
     def calculate_reward(self):
@@ -55,9 +51,8 @@ class SimulationData:
             current_state = self.get_state()
 
             while True:
-                #print(f"State: {current_state}")
-
-                # Perform Action
+                prev_time = self.character.char_loadout.time
+                # Choose and Perform Action
                 action = self.take_action()
 
                 # Get Next State
@@ -68,7 +63,7 @@ class SimulationData:
 
                 # Update Q_Table
                 self.update_q_table(current_state, action, next_state, reward)
-                print(f"State: {next_state}   Action Taken: {self.character.char_loadout.spell_list[action]["Name"]}   Q_Value: {self.Q_table[next_state]}    Time Passed: {self.character.char_loadout.time}")
+                print(f"State: {next_state}   Action Taken: {self.character.char_loadout.spell_list[action]["Name"]}   Q_Value: {self.Q_table[next_state]}    Time Passed: {(self.character.char_loadout.time - prev_time):.1f}    Reward: {reward:.1f}")
                 #time.sleep(.1)
                 #print(Q_table)
 
@@ -81,12 +76,6 @@ class SimulationData:
 
 
 if __name__ == '__main__':
-    #debugEnable = input("Enable debug mode? (y/n): ").strip().lower() in ["y", "yes","true", "t", "1"]
-    #health_step, num_health_states = initialize_health_state()
-
-    # Build Action List
-
-
     # Parameters
     epochs = 10000
     lRate = 0.8
