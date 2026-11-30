@@ -144,7 +144,27 @@ fireblast = {
     "State Current Value": 0
 }
 
-spell_list = [frostbolt, fireball, pyroblast, wand, wait, frostfire_bolt, fireblast]
+icelance = {
+    "Name": "Icelance",
+    "Mana Cost %": False,
+    "Mana Cost": 160,
+    "Cast Time": 0.0,
+    "GCD?": True,
+    "Cooldown": 8.0,
+    "Cooldown Remaining": 0.0,
+    "Resets 5-Second Regen?": True,
+    "Instant Damage Range" : [140,164],
+    "DoT?": False,
+    "DoT Length": 0.0,
+    "DoT Damage Ticks": [],
+    "DoT Time Ticks": [],
+    "DoT Current Time":0.0,
+    "Has State?" : True,
+    "State Name" : "Icelance Cooldown",
+    "State Size" : 9,   # 1 Second increments
+    "State Current Value": 0
+}
+spell_list = [frostbolt, fireball, pyroblast, wand, wait, frostfire_bolt, fireblast, icelance]
 
 # Build Action list
 action_list = []
