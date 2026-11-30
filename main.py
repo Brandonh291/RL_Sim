@@ -19,7 +19,7 @@ class SimulationData:
         self.explore_prob = explore_prob
 
         self.character = Character("MAGE",hp)
-        self.Q_table = np.zeros(self.character.char_loadout.q_array_size).astype(int)
+        self.Q_table = np.zeros(self.character.char_loadout.q_array_size)
 
     def get_state(self):
         return self.character.char_loadout.get_state()
@@ -63,7 +63,11 @@ class SimulationData:
 
                 # Update Q_Table
                 self.update_q_table(current_state, action, next_state, reward)
-                print(f"State: {next_state}   Action Taken: {self.character.char_loadout.spell_list[action]["Name"]}   Q_Value: {self.Q_table[next_state]}    Time Passed: {(self.character.char_loadout.time - prev_time):.1f}    Reward: {reward:.1f}")
+                print(f"State: {next_state}   "
+                      f"Action Taken: {self.character.char_loadout.spell_list[action]["Name"]}"
+                      f"   Q_Value: {self.Q_table[next_state]}    "
+                      f"Time Passed: {(self.character.char_loadout.time - prev_time):.1f}    "
+                      f"Reward: {reward:.1f}")
                 #time.sleep(.1)
                 #print(Q_table)
 

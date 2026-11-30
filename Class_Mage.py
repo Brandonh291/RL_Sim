@@ -1,4 +1,6 @@
 # Mage Class
+import time
+
 import numpy as np
 from Spell_List import Mage_Spell
 
@@ -137,6 +139,8 @@ class Mage:
                 if spell["Has State?"]:
                     if spell["DoT?"]:
                         spell["State Current Value"] = int(spell["DoT Current Time"])
+                    else:
+                        spell["State Current Value"] = int(spell["Cooldown Remaining"])
                 if spell["Cooldown Remaining"] > 0.0:
                     spell["Cooldown Remaining"] -= 0.1
             time_to_pass -= 0.1
