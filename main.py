@@ -10,13 +10,6 @@ import matplotlib.pyplot as plt
 from Character import Character
 
 
-# Actions (Columns)
-# Define actions by an enumeration of integers where each integer represents an action to take
-# To start, I am going to do just 2 Actions: Fast Attack and Slow Attack
-# Fast Attack takes 1 second, and deals 1 damage
-# Slow Attack takes 2 seconds, and deals 4 damage
-# I am expecting that the system will take this and go with always the slow attack for higher dps without extra conditions
-
 class SimulationData:
     def __init__(self, episodes, learn_rate, discount_factor,explore_prob, hp = 10000):
         self.hp = hp
@@ -32,24 +25,18 @@ class SimulationData:
     def get_state(self):
         return self.character.char_loadout.get_state()
 
-    def choose_action(self):
+    def take_action(self):
         action = self.character.char_loadout.get_action(self.Q_table, self.explore_prob)
-        # if np.random.rand() < self.explore_prob:
-        #     action = np.random.randint(0, self.character.char_loadout.action_count)
-        # else:
-        #     action = np.argmax(self.Q_table[self.character.char_loadout.curState])
-        self.action_table[self.character.char_loadout.curState] = np.argmax(self.Q_table[self.character.char_loadout.curState])
-        #print(f"State: {self.character.char_loadout.curState}  --- Best Action: {action}")
+        self.action_table[self.character.char_loadout.cur_state] = np.argmax(
+            self.Q_table[self.character.char_loadout.cur_state])
+        self.character.char_loadout.take_action(action)
         return action
-
-    def take_action(self,act):
-        self.character.char_loadout.select_action(act)
 
     def calculate_reward(self):
         return self.character.char_loadout.calculate_reward()
 
     def update_q_table(self, state, action, next_state, reward):
-        pos = state +(action,)
+        pos = state + (action,)
         self.Q_table[pos] += self.learn_rate * (
                 reward + self.discount_factor * np.max(self.Q_table[next_state]) - self.Q_table[pos]
         )
@@ -64,18 +51,14 @@ class SimulationData:
 
     def run_simulation(self):
         for epoch in range(self.episodes):
-            #health = np.random.randint(self.hp//2,self.hp)
             self.reset()
             current_state = self.get_state()
 
             while True:
-                #print("Current State: ", current_state)
-
-                # Determine Action
-                action = self.choose_action()
+                #print(f"State: {current_state}")
 
                 # Perform Action
-                self.take_action(action)
+                action = self.take_action()
 
                 # Get Next State
                 next_state = self.get_state()
@@ -85,9 +68,10 @@ class SimulationData:
 
                 # Update Q_Table
                 self.update_q_table(current_state, action, next_state, reward)
-                print(f"State: {next_state}   Action Taken: {action}   Q_Value: {self.Q_table[next_state]}    Time Passed: {self.character.char_loadout.time}")
+                print(f"State: {next_state}   Action Taken: {self.character.char_loadout.spell_list[action]["Name"]}   Q_Value: {self.Q_table[next_state]}    Time Passed: {self.character.char_loadout.time}")
                 #time.sleep(.1)
                 #print(Q_table)
+
                 if next_state[0] <= 0:
                     break
 
