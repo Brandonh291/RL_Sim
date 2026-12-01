@@ -9,33 +9,50 @@ import matplotlib.pyplot as plt
 
 from Character import Character
 
+features = [
+    "0: "
+]
 
-class SimulationData:
+class LinearQLearning:
     def __init__(self, episodes, learn_rate, discount_factor,explore_prob, hp = 10000):
+        # Sim Specifics
         self.hp = hp
         self.episodes = episodes
         self.learn_rate = learn_rate
         self.discount_factor = discount_factor
         self.explore_prob = explore_prob
 
-        self.character = Character("MAGE",hp)
-        self.Q_table = np.zeros(self.character.char_loadout.q_array_size)
 
+        # Create Character
+        self.character = Character("MAGE",hp)
+        self.n_actions = self.character.char_loadout.n_actions
+        self.n_states = len(self.character.char_loadout.state)
+
+        # Create weight table States by Actions
+        self.W = np.zeros((self.n_states,self.n_actions))
     def get_state(self):
+        # Returns a state as a single 1D array
         return self.character.char_loadout.get_state()
 
-    def take_action(self):
-        action = self.character.char_loadout.take_action(self.Q_table, self.explore_prob)
+    def take_action(self,current_state):
+        action = self.character.char_loadout.take_action(current_state, self.explore_prob, self.W)
         return action
 
     def calculate_reward(self):
         return self.character.char_loadout.calculate_reward()
 
     def update_q_table(self, state, action, next_state, reward):
-        pos = state + (action,)
-        self.Q_table[pos] += self.learn_rate * (
-                reward + self.discount_factor * np.max(self.Q_table[next_state]) - self.Q_table[pos]
-        )
+        cur_q = (state @ self.W)[action]
+
+        next_q = (next_state @ self.W)
+        max_next_q = np.max(next_q)
+
+        target = reward + self.discount_factor * max_next_q
+        td_error = target - cur_q
+
+        self.W[:, action] += self.learn_rate * td_error * state
+
+
 
     def display_results(self):
         print("Done")
@@ -47,13 +64,14 @@ class SimulationData:
 
     def run_simulation(self):
         for epoch in range(self.episodes):
+            print("Round: " + str(epoch))
             self.reset()
             current_state = self.get_state()
 
             while True:
-                prev_time = self.character.char_loadout.time
+                #prev_time = self.character.char_loadout.time
                 # Choose and Perform Action
-                action = self.take_action()
+                action = self.take_action(current_state)
 
                 # Get Next State
                 next_state = self.get_state()
@@ -63,21 +81,15 @@ class SimulationData:
 
                 # Update Q_Table
                 self.update_q_table(current_state, action, next_state, reward)
-                print(f"State: {next_state}   "
-                      f"Action Taken: {self.character.char_loadout.spell_list[action]["Name"]}"
-                      f"   Q_Value: {self.Q_table[next_state]}    "
-                      f"Time Passed: {(self.character.char_loadout.time - prev_time):.1f}    "
-                      f"Reward: {reward:.1f}")
-                #time.sleep(.1)
-                #print(Q_table)
+                print(f"State: {current_state}   Action: {action}   Reward: {reward}")
+                #time.sleep(0.1)
 
-                if next_state[0] <= 0:
+                if next_state[1] <= 0:
                     break
 
                 current_state = next_state
 
-
-
+        print(f"W-Post: {self.W}   ")
 
 if __name__ == '__main__':
     # Parameters
@@ -86,7 +98,7 @@ if __name__ == '__main__':
     discFact = 0.95
     expProb = 0.1
 
-    sim = SimulationData(epochs,lRate, discFact, expProb)
+    sim = LinearQLearning(epochs, lRate, discFact, expProb)
     sim.run_simulation()
 
     sim.display_results()

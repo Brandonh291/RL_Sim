@@ -164,7 +164,8 @@ icelance = {
     "State Size" : 9,   # 1 Second increments
     "State Current Value": 0
 }
-spell_list = [frostbolt, fireball, pyroblast, wand, wait, frostfire_bolt, fireblast, icelance]
+#spell_list = [frostbolt, fireball, pyroblast, wand, wait, frostfire_bolt, fireblast, icelance]
+spell_list = [frostbolt, fireball]
 
 # Build Action list
 action_list = []
