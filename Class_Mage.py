@@ -9,139 +9,92 @@ class Mage:
     # ==========================================
     # INITIALIZATION
     # ==========================================
-    def __init__(self,hp):
-        self.action_list = Mage_Spell.action_list
-        self.spell_list = Mage_Spell.spell_list
-        self.n_actions = len(self.action_list)
-        self.state_list = Mage_Spell.state_list
-
-        # States
-        # Health
-        self.max_health = 10000
-        self.cur_health = 10000
-        # Mana
-        self.max_mana = 10000
-        self.cur_mana = 10000
-
-        # Current state
-        self.state = np.array([1.0, self.cur_health/self.max_health, self.cur_mana/self.max_mana])
-
-        # DPS Variables
-        self.time = 0
-        self.damage = 0
-        self.dps = 0
-        self.prev_time = 0
+    def __init__(self,num_enemies):
+        self.max_enemies = num_enemies
+        self.reset()
 
     def get_state(self):
-        # Append Bias
-        self.state = np.array([1.0])
+        self.state = []
+        self.mask = []
 
-        # Append Health Normalize as a decimal 0 - 1.0 for 0% to 100%
-        self.state = np.append(self.state, self.cur_health/self.max_health)
+        # Create self state and mask
+        self.state.append([
+            1.0,
+            self.cur_health/self.max_health, # Self Hp
+            self.cur_mana/self.max_mana,    # Self mana
+            self.cur_health/self.max_health # Self Hp
 
-        # Append Mana ...
-        self.state = np.append(self.state, self.cur_mana/self.max_mana)
+        ])
+        self.mask.append([
+            False, # Can not perform actions on self
+            False,
+            False
+        ])
 
-        # Append Spells
-        # TODO
+       # Create enemy state and mask
+        for i in range(self.max_enemies):
+            self.state.append([
+                1.0,
+                self.cur_health/self.max_health, # Need to know char hp
+                self.cur_mana/self.max_mana,  # need to know char mana
+                self.enemies[i]["HP"]/self.enemies[i]["Max_HP"]
+            ])
+            self.mask.append([
+                self.cur_mana>10,
+                self.cur_mana>300,
+                self.cur_mana>500
+            ])
 
-        return self.state
+        return (np.array(self.state),
+                np.array(self.mask),
+                )
 
-    def take_action(self, state, explore_prob, W):
-        #######################
-        # Get Valid Actions
-        #######################
-        valid_actions = np.array([],dtype=int)
-        for action in range(self.n_actions):
-            if self.spell_list[action]["Mana Cost"] < self.cur_mana:
-                valid_actions = np.append(valid_actions, action)
-
-        #######################
-        # Explore Random Actions
-        #######################
-        if np.random.rand() < explore_prob:
-            action = np.random.choice(valid_actions)
-
-        #######################
-        # Get Best Valid Action
-        #######################
-        q_values = state @ W
-        masked_q_values = np.full(self.n_actions, -np.inf)
-        masked_q_values[valid_actions] = q_values[valid_actions]
-        action = int(np.argmax(masked_q_values))
-
+    def take_action(self, target, action):
         #######################
         # Perform Action
         #######################
-        # Perform Time Skip in accordance with ability cast time
-        self.prev_time = self.time
-        cur_health = self.cur_health
-        self.damage = 0.0
-        self.time_skip(self.spell_list[action]["Cast Time"])
+        pre_dam = self.damage
+        pre_time = self.time
+        if target >= 1:
+            if self.enemies[target-1]["HP"] > 0:
+                self.enemies[target-1]["HP"] -= 100 + action*100
+                self.damage += 100 + action*100
+                self.cur_mana -= 100 + action*100
+        self.time += (action+1) * 1
 
-        # Once cast is complete, remove mana, apply damage, and set cooldown
-        # Does nothing if it is the Wait action
-        if not self.spell_list[action]["Name"] == "Wait":
-            self.cur_mana -= self.spell_list[action]["Mana Cost"]
-            self.cur_health -= np.random.randint(self.spell_list[action]["Instant Damage Range"][0],
-                                                 self.spell_list[action]["Instant Damage Range"][1])
-            self.spell_list[action]["Cooldown Remaining"] = self.spell_list[action]["Cooldown"]
+        self.reward, self.done = self.calculate_reward(pre_dam, pre_time)
 
-            # If spell is a dot affect, apply DoT timer
-            if self.spell_list[action]["DoT?"]:
-                self.spell_list[action]["DoT Current Time"] = self.spell_list[action]["DoT Length"]
+        self.next_state, self.next_mask = self.get_state()
 
-        # Calculate Damage done during cast time
-        self.damage =  self.max_health - self.cur_health
-        #print("Damage", self.damage)
-        self.prev_time = self.time
-        self.dps = self.damage / self.prev_time
-        #print("Dps: ", self.dps)
-        return action
+        return self.next_state, self.next_mask, self.reward, self.done
 
-    def time_skip(self, time):
-        # Set time to pass
-        time_to_pass = time
 
-        # Loop for 0.1 second increments
-        while time_to_pass > 0:
-            # Decrement DoTs and Effects
-            for spell in self.spell_list:
-                if spell["DoT?"]:
-                    if spell["DoT Current Time"] > 0.0:
-                        spell["DoT Current Time"] -= 0.1
-                        if spell["DoT Current Time"] in spell["DoT Time Ticks"]:
-                            pos = spell["DoT Time Ticks"].index(spell["DoT Current Time"])
-                            self.cur_health -= spell["DoT Damage Ticks"][pos]
-                if spell["Has State?"]:
-                    if spell["DoT?"]:
-                        spell["State Current Value"] = int(spell["DoT Current Time"])
-                    else:
-                        spell["State Current Value"] = int(spell["Cooldown Remaining"])
-                if spell["Cooldown Remaining"] > 0.0:
-                    spell["Cooldown Remaining"] -= 0.1
-            time_to_pass -= 0.1
-        self.time += time
-
-    def calculate_reward(self):
-        if self.cur_health <= 0:
-            reward = 10
-        else:
-            reward = -0.1 + self.dps/self.max_health
-
-        return reward
+    def calculate_reward(self,pre_dam, pre_time):
+        reward = (self.damage-pre_dam) / (self.time-pre_time)
+        done = False
+        for i in range(self.max_enemies):
+            if self.enemies[i]["HP"] <= 0:
+                self.enemies[i]["HP"] = 0
+                reward += 1
+                self.killed += 1
+        if self.killed == self.max_enemies:
+            done = True
+        return reward, done
 
     def reset(self):
-        self.cur_health = self.max_health
-        self.time = 0
-        self.cur_mana = self.max_mana
-
-        for spell in self.spell_list:
-            if spell["DoT?"]:
-                if spell["DoT Current Time"] > 0.0:
-                    spell["DoT Current Time"] = 0.0
-            if spell["Has State?"]:
-                if spell["DoT?"]:
-                    spell["State Current Value"] = int(spell["DoT Current Time"] / 0.1)
-            if spell["Cooldown Remaining"] > 0.0:
-                spell["Cooldown Remaining"] = 0.0
+        self.cur_health, self.max_health = 10000, 10000
+        self.cur_mana, self.max_mana = 10000, 10000
+        self.time = 0.0
+        self.dps = 0.0
+        self.damage = 0.0
+        self.killed = 0
+        # Create enemies
+        self.enemies = []
+        for i in range(self.max_enemies):
+            hp = 10000
+            self.enemies.append({
+                "HP":hp,
+                "Max_HP":hp,
+                "Dead":False
+            })
+        return self.get_state()

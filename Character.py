@@ -6,7 +6,7 @@ from Class_Mage import Mage
 class Character:
     def __init__(self, char_class,hp):
         self.char_class = char_class
-        self.char_loadout = self.set_char(char_class, hp)
+        self.char = self.set_char(char_class, hp)
 
     def set_char(self,char_class,hp):
         loadout = Mage(hp) # Default

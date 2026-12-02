@@ -1,6 +1,5 @@
 # This is a project to create a priority of combat for a bot using Q-Learning in Reinforcement Learning system.
 import time
-from asyncio import wait
 from random import randint
 
 import numpy as np
@@ -9,14 +8,10 @@ import matplotlib.pyplot as plt
 
 from Character import Character
 
-features = [
-    "0: "
-]
 
-class LinearQLearning:
-    def __init__(self, episodes, learn_rate, discount_factor,explore_prob, hp = 10000):
+class LinearQLearningEnvironment:
+    def __init__(self, episodes, learn_rate, discount_factor,explore_prob, num_enemies, char = "MAGE"):
         # Sim Specifics
-        self.hp = hp
         self.episodes = episodes
         self.learn_rate = learn_rate
         self.discount_factor = discount_factor
@@ -24,34 +19,43 @@ class LinearQLearning:
 
 
         # Create Character
-        self.character = Character("MAGE",hp)
-        self.n_actions = self.character.char_loadout.n_actions
-        self.n_states = len(self.character.char_loadout.state)
+        self.character = Character(char, num_enemies)
 
+        self.n_states = len(self.character.char.state[0])
+        self.n_actions = len(self.character.char.mask[0])
         # Create weight table States by Actions
         self.W = np.zeros((self.n_states,self.n_actions))
+
+
     def get_state(self):
-        # Returns a state as a single 1D array
-        return self.character.char_loadout.get_state()
+        # Outputs
+        # state = an array of size (# targets, # states) representing the states of each target
+        # mask = an array of size (# targets, # actions) representing actions available for each target
+        state, mask = self.character.char.get_state()
+        return state, mask
 
-    def take_action(self,current_state):
-        action = self.character.char_loadout.take_action(current_state, self.explore_prob, self.W)
-        return action
+    def take_action(self,target, action):
+        # Returns the target,action and reward taken by the character based on inputs
+        next_state, next_mask, reward, done = self.character.char.take_action(target, action)
+        return next_state, next_mask, reward, done
 
-    def calculate_reward(self):
-        return self.character.char_loadout.calculate_reward()
+    def get_q(self, state, mask):
+        return np.where(mask, state @ self.W, -1e9)
 
-    def update_q_table(self, state, action, next_state, reward):
-        cur_q = (state @ self.W)[action]
-
-        next_q = (next_state @ self.W)
-        max_next_q = np.max(next_q)
-
-        target = reward + self.discount_factor * max_next_q
+    def update(self, chosen_state, action, reward, next_state, next_mask):
+        cur_q = chosen_state @ self.W[:,action]
+        target = reward + self.discount_factor * np.max(self.get_q(next_state, next_mask))
         td_error = target - cur_q
+        self.W[:, action] += self.learn_rate * td_error * chosen_state
 
-        self.W[:, action] += self.learn_rate * td_error * state
-
+    def choose_action(self, state, mask, exp):
+        valid_pairs = np.argwhere(mask)
+        if np.random.rand() < exp:
+            target, action = valid_pairs[np.random.randint(len(valid_pairs))]
+            return int(target), int(action)
+        q_grid = self.get_q(state, mask)
+        target, action = np.unravel_index(int(np.argmax(q_grid)), q_grid.shape)
+        return int(target), int(action)
 
 
     def display_results(self):
@@ -59,35 +63,34 @@ class LinearQLearning:
         #print(self.Q_table)
 
     def reset(self):
-        self.character.char_loadout.reset()
+        return self.character.char.reset()
 
 
     def run_simulation(self):
         for epoch in range(self.episodes):
             print("Round: " + str(epoch))
-            self.reset()
-            current_state = self.get_state()
+            current_state, mask = self.reset()
+            exp = 0.7 - (epoch/self.episodes)*0.65
 
             while True:
                 #prev_time = self.character.char_loadout.time
-                # Choose and Perform Action
-                action = self.take_action(current_state)
+                # Choose
 
-                # Get Next State
-                next_state = self.get_state()
+                target,action = self.choose_action(current_state, mask, exp)
+                chosen_state = current_state[target].copy()
+                #print(f"Current State: {current_state}, Action: {action}")
+                # Perform
+                next_state, next_mask, reward, done = self.take_action(target, action)
 
-                # Calculate Reward
-                reward = self.calculate_reward()
+                # Update
+                self.update(chosen_state, action, reward, next_state, next_mask)
 
-                # Update Q_Table
-                self.update_q_table(current_state, action, next_state, reward)
-                print(f"State: {current_state}   Action: {action}   Reward: {reward}")
-                #time.sleep(0.1)
-
-                if next_state[1] <= 0:
+                # Update state
+                current_state, mask = next_state, next_mask
+                print(f"W-Post: {self.W}   ")
+                #time.sleep(1)
+                if done:
                     break
-
-                current_state = next_state
 
         print(f"W-Post: {self.W}   ")
 
@@ -98,7 +101,7 @@ if __name__ == '__main__':
     discFact = 0.95
     expProb = 0.1
 
-    sim = LinearQLearning(epochs, lRate, discFact, expProb)
+    sim = LinearQLearningEnvironment(epochs, lRate, discFact, expProb,1, "MAGE")
     sim.run_simulation()
 
     sim.display_results()
