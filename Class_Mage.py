@@ -14,15 +14,21 @@ class Mage:
         self.actions = Mage_Spell.actions
         self.reset()
 
+    # ==========================================
+    # Get State
+    # ==========================================
     def get_state(self):
 
         # Check Self States
         self.state = []
         self.mask = []
 
+        # Build State and Mask Lists
         for count in range(len(self.enemies)+1):
+            ####################################
+            # State List
+            ####################################
             inner_state = []
-
 
             inner_state.append(1.0) # Bias - Same across all
             inner_state.append(self.cur_health / self.max_health) # Character HP, Same across all
@@ -34,94 +40,65 @@ class Mage:
             else:
                 inner_state.append(self.enemies[count-1]["HP"] / self.enemies[count-1]["Max_HP"])
 
+            # For each Spell, if  a "DoT", "Buff", or "Debuff" exists, add to the action table
             for action in self.actions:
-                inner_state.append(action[""])
-                if action["Cooldown"] != 0.0:
-            # Actions as a loop, Apply Cooldown for all as a percentage if a cooldown exists, not the current val
-            inner_state.append()
 
-        inner_state = [
-            1.0,
-            self.cur_health / self.max_health,  # Self Hp
-            self.cur_mana / self.max_mana,  # Self mana
-            self.cur_health / self.max_health  # Self Hp
-        ]
-        for action in self.actions:
-            if action["Cooldown"] != 0.0:
-                # If it has a cooldown, add as a state of a percentage remaining
-                inner_state.append(action["Cooldown Remaining"]/action["Cooldown"])
-            # If DoT is self applied, add here, else its a 0.0
-            if action["DoT?"] and action["Self?"]:
-                inner_state.append(action["DoT Current Time"]/action["DoT Full Time"])
-            else:
-                inner_state.append(0.0)
-
-
-        # Check Self useable Actions
-
-        inner_mask = []
-        for action in self.actions:
-            if action["Self?"]:
-                if action["Mana Cost"] <= self.cur_mana:
-                    if action["Cooldown Remaining"] == 0.0:
-                        inner_mask.append(True)
+                # Add DoTs on enemy states
+                if "DoT" in action:
+                    if count > 0:
+                        # If the enemy has a dot of the same name applied
+                        if action["Name"] in self.enemies[count-1]:
+                            #For DoT we care about % of duration left
+                            inner_state.append(self.enemies[count-1][action["Name"]]["Time"]/
+                                               self.enemies[count-1][action["Name"]]["Max Time"])
+                        else:
+                            inner_state.append(0.0)
                     else:
-                        inner_mask.append(False)
-                else:
-                    inner_mask.append(False)
-            else:
-                inner_mask.append(False)
+                        # Self doesn't care about the dura
+                        inner_state.append(0.0)
 
+                # Add general states (buffs, effects)
+                # TODO
 
-        # Create self state and mask
-        self.state.append(inner_state)
-        self.mask.append(inner_mask)
+                # Add debuffs
+                # TODO
 
-       # Create enemy state and mask
-        for i in range(self.max_enemies):
-            # Create Enemy State
-            inner_state = [
-                1.0,
-                self.cur_health / self.max_health,  # Self Hp
-                self.cur_mana / self.max_mana,  # Self mana
-                self.enemies[i]["HP"]/self.enemies[i]["Max_HP"]
-            ]
-            for action in self.actions:
-                if action["Cooldown"] != 0.0:
-                    # If it has a cooldown, add as a state of a percentage remaining
-                    inner_state.append(action["Cooldown Remaining"] / action["Cooldown"])
-                # If DoT is self applied, add here, else its a 0.0
-                if action["DoT?"] and not action["Self?"]:
-                    # Put a DoT State for Each Enemy
-                    for count in range(len(self.enemies)):
-                        inner_state.append(action["DoT Current Time"] / action["DoT Full Time"])
-                else:
-                    inner_state.append(0.0)
+            # Append State list for row
+            self.state.append(inner_state)
 
-            # Check Enemy Targetable Actions
+            ####################################
+            # Action List
+            ####################################
             inner_mask = []
             for action in self.actions:
-                if self.enemies[i]["HP"] > 0:
-                    if not action["Self?"]:
-                        if action["Mana Cost"] <= self.cur_mana:
-                            if action["Cooldown Remaining"] == 0.0:
+                # For each action we will add a column to the mask
+                if "Action" in action:
+                    # if its a self action, only apply to self
+                    if action["Action"]["Self?"] and count == 0:
+                        if action["Action"]["Mana Cost"] <= self.cur_mana:
+                            if action["Action"]["Cooldown Remaining"] == 0.0:
                                 inner_mask.append(True)
                             else:
                                 inner_mask.append(False)
                         else:
                             inner_mask.append(False)
+
+                    # If its not a self action, apply to enemies
+                    elif not action["Action"]["Self?"] and count != 0:
+                        if action["Action"]["Mana Cost"] <= self.cur_mana:
+                            if action["Action"]["Cooldown Remaining"] == 0.0:
+                                inner_mask.append(True)
+                            else:
+                                inner_mask.append(False)
+                        else:
+                            inner_mask.append(False)
+
+                    # If its neither, make it a false
                     else:
                         inner_mask.append(False)
-                else:
-                    inner_mask.append(False)
-
-            # Create self state and mask
-            self.state.append(inner_state)
             self.mask.append(inner_mask)
 
-        return (np.array(self.state),
-                np.array(self.mask),
-                )
+        return (np.array(self.state),np.array(self.mask),)
 
     def take_action(self, target, action):
         #######################
@@ -129,52 +106,107 @@ class Mage:
         #######################
         pre_dam = self.total_damage
         pre_time = self.time
+        spell = self.actions[action]
+        target_name = self.enemies[target-1]["Name"]
         if target >= 1:
             # Time Skip for Cast Time, collect Damage Dealt
-            self.time_skip(self.actions[action])
+            self.time_skip(spell["Action"]["Cast Time"])
 
             # Only finishes if target still alive
-            if self.enemies[target - 1]["HP"] > 0:
-                # After cast is finished, deal instant damage
-                cast_damage = np.random.randint(self.actions[action]["Damage"][0], self.actions[action]["Damage"][1])
+            for i in range(len(self.enemies)):
+                if self.enemies[i]["Name"] == target_name:
+                    if self.enemies[i]["HP"] > 0:
+                        # After cast is finished, deal instant damage
+                        cast_damage = np.random.randint(spell["Action"]["Damage"][0],
+                                                        spell["Action"]["Damage"][1])
 
-                self.enemies[target - 1]["HP"] -= cast_damage
-                self.total_damage += cast_damage
-                self.cur_mana -= self.actions[action]["Mana Cost"]
+                        self.enemies[i]["HP"] -= cast_damage
+                        self.total_damage += cast_damage
+                        self.cur_mana -= spell["Action"]["Mana Cost"]
 
+                        # If DoT, apply to enemy
+                        if "DoT" in spell:
+                            # For DoT we care about % of duration left
+                            self.apply_dot(target_name, spell)
+
+
+        self.check_living()
         self.reward, self.done = self.calculate_reward(pre_dam, pre_time)
-
         self.next_state, self.next_mask = self.get_state()
 
         return self.next_state, self.next_mask, self.reward, self.done
 
-    def time_skip(self, action):
-        time_wait = action["Cast Time"]
+    def remove_dot(self, target, name):
+        self.enemies[target-1].pop(name)
+        #print("Removed DoT",name)
 
+    def apply_dot(self, target, action):
+        name = action["DoT"]["Name"]
+        print("target name",target)
+        print(name)
+        for i in range(len(self.enemies)):
+            if self.enemies[i]["Name"] == target:
+                # If dot is not in the enemy then apply it, otherwise refresh cooldown
+                if not name in self.enemies[i]:
+                    self.enemies[i][name] = action["DoT"]
+                else:
+                    self.enemies[i][name]["Time"] =  self.enemies[i][name]["Max Time"]
+
+
+    def time_skip(self, cast_time):
+        time_wait = cast_time
         while time_wait > 0:
             # Do all other DoT Damage effects
-            for action in self.actions:
-                if action["Cooldown Remaining"] > 0:
-                    if action["Self?"]:
-                        action["Cooldown Remaining"] -= 0.1
-                    else:
-                        action["Cooldown Remaining"] -= 0.1
-                        if action["Cooldown Remaining"] in action["DoT Time Ticks"]:
-                            pos = action["DoT Time Ticks"].index(action["Cooldown Remaining"])
-                            self.
+            for count in range(len(self.enemies)+1):
+                if count == 0:
+                    # Reduce self counts
+                    continue
+                else:
+                    for dot in self.actions:
+                        # Check if a DoT spell exists in the enemy dict
+                        if dot["Name"] in self.enemies[count-1]:
+                            # Decrease timer of existing DoT
+                            self.enemies[count-1][dot["Name"]]["Time"] -= 0.1
+                            if self.enemies[count - 1][dot["Name"]]["Time"] <= 0:
+                                self.enemies[count - 1][dot["Name"]]["Time"] = 0
+                            # Apply Damage if applicable by checking if the time is in the time tick list
+                            if self.enemies[count-1][dot["Name"]]["Time"] in self.enemies[count-1][dot["Name"]]["DoT Time Ticks"]:
+                                pos = self.enemies[count-1][dot["Name"]]["DoT Time Ticks"].index(self.enemies[count-1][dot["Name"]]["Time"])
+                                damage = self.enemies[count-1][dot["Name"]]["DoT Damage Ticks"][pos]
+                                self.enemies[count-1]["HP"] -= damage
+                                self.total_damage += damage
 
+                            # If time is zero, remove from list
+                            if self.enemies[count-1][dot["Name"]]["Time"] <= 0:
+                                self.remove_dot(count, dot["Name"])
+
+            self.check_living()
+            print(self.enemies)
             time_wait -= 0.1
+            self.time += 0.1
 
+    def check_living(self):
+        while True:
+            finished = True
+            if len(self.enemies) == 0:
+                break
+            for count in range(len(self.enemies)):
+                if self.enemies[count]["HP"] <= 0:
+                    self.enemies.pop(count)
+                    self.killed += 1
+                    finished = False
+                    break
+            if finished:
+                break
 
     def calculate_reward(self,pre_dam, pre_time):
-        reward = (self.total_damage-pre_dam) / (self.time-pre_time)
+        reward = (self.total_damage-pre_dam) / (self.time-pre_time) / self.total_health
+
         done = False
-        for i in range(self.max_enemies):
-            if self.enemies[i]["HP"] <= 0:
-                self.killed += 1
         if self.killed == self.max_enemies:
             done = True
             reward += 10
+        reward -= 0.1
 
         return reward, done
 
@@ -186,13 +218,16 @@ class Mage:
         self.damage = 0.0
         self.killed = 0
         self.total_damage = 0.0
+        self.total_health = 10000*self.max_enemies
         # Create enemies
         self.enemies = []
         for i in range(self.max_enemies):
             hp = 10000
             self.enemies.append({
+                "Name":f"Enemy {i}",
                 "HP":hp,
                 "Max_HP":hp,
                 "Dead":False
             })
+            #print(self.enemies)
         return self.get_state()

@@ -54,6 +54,7 @@ class LinearQLearningEnvironment:
             target, action = valid_pairs[np.random.randint(len(valid_pairs))]
             return int(target), int(action)
         q_grid = self.get_q(state, mask)
+        #print("Q grid:\r\n", q_grid)
         target, action = np.unravel_index(int(np.argmax(q_grid)), q_grid.shape)
         return int(target), int(action)
 
@@ -87,8 +88,11 @@ class LinearQLearningEnvironment:
 
                 # Update state
                 current_state, mask = next_state, next_mask
-                print(f"W-Post: {self.W}   ")
-                #time.sleep(1)
+                print(f"Target/Action:\r\n {target} cast {self.character.char.actions[action]["Name"]}")
+                print(f"State:\r\n {current_state}\r\n")
+                #print(f"W-Post:\r\n {self.W}\r\n")
+                #print(f"Reward:\r\n {reward}\r\n")
+                time.sleep(1)
                 if done:
                     break
 
@@ -97,11 +101,11 @@ class LinearQLearningEnvironment:
 if __name__ == '__main__':
     # Parameters
     epochs = 10000
-    lRate = 0.8
+    lRate = 0.02
     discFact = 0.95
     expProb = 0.1
 
-    sim = LinearQLearningEnvironment(epochs, lRate, discFact, expProb,1, "MAGE")
+    sim = LinearQLearningEnvironment(epochs, lRate, discFact, expProb,2, "MAGE")
     sim.run_simulation()
 
     sim.display_results()
