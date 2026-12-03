@@ -127,7 +127,7 @@ class Mage:
                         # If DoT, apply to enemy
                         if "DoT" in spell:
                             # For DoT we care about % of duration left
-                            self.apply_dot(target_name, spell)
+                            self.apply_dot(target_name, action)
 
 
         self.check_living()
@@ -141,16 +141,18 @@ class Mage:
         #print("Removed DoT",name)
 
     def apply_dot(self, target, action):
-        name = action["DoT"]["Name"]
+        name = self.actions[action]["DoT"]["Name"]
         print("target name",target)
         print(name)
+        print(self.actions[action]["DoT"])
         for i in range(len(self.enemies)):
             if self.enemies[i]["Name"] == target:
                 # If dot is not in the enemy then apply it, otherwise refresh cooldown
                 if not name in self.enemies[i]:
-                    self.enemies[i][name] = action["DoT"]
+                    self.enemies[i][name] = self.actions[action]["DoT"]
                 else:
                     self.enemies[i][name]["Time"] =  self.enemies[i][name]["Max Time"]
+                print(self.enemies[i][name])
 
 
     def time_skip(self, cast_time):
@@ -169,6 +171,7 @@ class Mage:
                             self.enemies[count-1][dot["Name"]]["Time"] -= 0.1
                             if self.enemies[count - 1][dot["Name"]]["Time"] <= 0:
                                 self.enemies[count - 1][dot["Name"]]["Time"] = 0
+
                             # Apply Damage if applicable by checking if the time is in the time tick list
                             if self.enemies[count-1][dot["Name"]]["Time"] in self.enemies[count-1][dot["Name"]]["DoT Time Ticks"]:
                                 pos = self.enemies[count-1][dot["Name"]]["DoT Time Ticks"].index(self.enemies[count-1][dot["Name"]]["Time"])

@@ -89,7 +89,7 @@ class LinearQLearningEnvironment:
                 # Update state
                 current_state, mask = next_state, next_mask
                 print(f"Target/Action:\r\n {target} cast {self.character.char.actions[action]["Name"]}")
-                print(f"State:\r\n {current_state}\r\n")
+                print(f"State:\r\n {next_state}\r\n")
                 #print(f"W-Post:\r\n {self.W}\r\n")
                 #print(f"Reward:\r\n {reward}\r\n")
                 time.sleep(1)
