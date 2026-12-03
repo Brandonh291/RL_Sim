@@ -1,4 +1,5 @@
 # Mage Class
+import copy
 import time
 
 import numpy as np
@@ -149,7 +150,7 @@ class Mage:
             if self.enemies[i]["Name"] == target:
                 # If dot is not in the enemy then apply it, otherwise refresh cooldown
                 if not name in self.enemies[i]:
-                    self.enemies[i][name] = self.actions[action]["DoT"]
+                    self.enemies[i][name] = copy.deepcopy(self.actions[action]["DoT"])
                 else:
                     self.enemies[i][name]["Time"] =  self.enemies[i][name]["Max Time"]
                 print(self.enemies[i][name])
